@@ -725,9 +725,9 @@ let currentClimateTargetYearGroup: ClimateYearGroup = '2030';
 /** 2020: through 2025. 2030: 2026–2034. 2050: 2035 and later. */
 function renewableYearInterval(group: TargetYearGroup): string {
     switch (group) {
-        case '2020': return 'before 2025';
+        case '2020': return 'Before 2025';
         case '2030': return '2026–2034';
-        case '2050': return 'after 2035';
+        case '2050': return 'After 2035';
     }
 }
 

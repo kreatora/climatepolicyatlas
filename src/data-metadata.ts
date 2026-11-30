@@ -121,7 +121,7 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
             'The original value is the target as adopted, in its stated unit. Target type names that target’s reference: baseline (a stated base year), BAU (a business-as-usual path), trajectory (an emissions level), or intensity (emissions per unit of activity). The reference is 1990 only when the base year is 1990.',
             'The map colors values from −100% to +100% in bands of 25 percentage points. A value below −100% uses the strongest reduction color, and a value above +100% uses the strongest increase color. A value of 0% uses the same light orange as a small increase.',
             'When a country has both an unconditional and a conditional target for the year used on the map, the map uses the unconditional target. A conditional target depends on support.',
-            'Each year button is an interval of target years: before 2025, 2026–2034, 2035–2039, and after 2040. A target from another interval is not carried forward. Grey means no target in that interval, including countries with no climate target.',
+            'Each year button is an interval of target years: Before 2025, 2026–2034, 2035–2039, and After 2040. A target from another interval is not carried forward. Grey means no target in that interval, including countries with no climate target.',
             'Pale green means the country has a target, but not a normalized one. The original value and target type remain available.',
         ],
         relatedLinks: [
