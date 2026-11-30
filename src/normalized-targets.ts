@@ -45,10 +45,10 @@ export function climateNormalizedValueIsDisplayed(value: number | null | undefin
 /** 2020: through 2025. 2030: 2026–2034. 2035: 2035–2039. 2050: 2040 and later. */
 export function climateYearInterval(group: ClimateYearGroup): string {
     switch (group) {
-        case '2020': return '–2025';
+        case '2020': return 'before 2025';
         case '2030': return '2026–2034';
         case '2035': return '2035–2039';
-        case '2050': return '2040–';
+        case '2050': return 'after 2040';
     }
 }
 
