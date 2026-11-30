@@ -23,11 +23,12 @@ export function readTargetDetails(row: Record<string, unknown>) {
 }
 
 export const TARGET_NO_DATA_COLOR = '#d4d4d4';
-export const CLIMATE_ZERO_COLOR = '#fff7ec';
-export const CLIMATE_NO_TARGET_COLOR = '#b0b0b0';
+/** A target exists, but it has no normalized value. A pale green, lighter than the smallest reduction. */
+export const CLIMATE_NO_NORMALIZED_COLOR = '#f0f7ee';
 export const CLIMATE_POSITIVE_OVERFLOW_COLOR = '#a8241b';
+/** Reductions use the site olive (same hue as --color-primary-light). Increases stay warm so the two directions stay distinct. */
 export const CLIMATE_LEGEND_COLORS = [
-    '#238b6b', '#41a582', '#87cdb1', '#ccebdc',
+    '#3d5a34', '#648c58', '#8dc085', '#d3e4cb',
     '#fee2b6', '#fdbb84', '#f58a5b', '#dc5438',
 ] as const;
 
@@ -39,6 +40,16 @@ export const CLIMATE_YEAR_GROUPS: ClimateYearGroup[] = ['2020', '2030', '2035', 
 
 export function climateNormalizedValueIsDisplayed(value: number | null | undefined): value is number {
     return value != null && Number.isFinite(value) && value >= CLIMATE_DISPLAY_MIN && value <= CLIMATE_DISPLAY_MAX;
+}
+
+/** 2020: through 2025. 2030: 2026–2034. 2035: 2035–2039. 2050: 2040 and later. */
+export function climateYearInterval(group: ClimateYearGroup): string {
+    switch (group) {
+        case '2020': return '–2025';
+        case '2030': return '2026–2034';
+        case '2035': return '2035–2039';
+        case '2050': return '2040–';
+    }
 }
 
 /** 2020: through 2025. 2030: 2026–2034. 2035: 2035–2039. 2050: 2040 and later. */
@@ -95,14 +106,13 @@ export function selectEarlierClimateTarget<T extends Record<string, unknown>>(
     return null;
 }
 
-/** Fixed bins from −100% to +100%. Beyond either end, the strongest color of that side. Missing values stay grey. */
+/** Fixed bins from −100% to +100%. Exact 0% uses the lightest increase color. Missing values stay grey. */
 export function climateTargetColor(value: number | null | undefined): string {
-    if (value == null || !Number.isFinite(value)) return TARGET_NO_DATA_COLOR;
+    if (value == null || !Number.isFinite(value)) return CLIMATE_NO_NORMALIZED_COLOR;
     if (value <= -75) return CLIMATE_LEGEND_COLORS[0];
     if (value <= -50) return CLIMATE_LEGEND_COLORS[1];
     if (value <= -25) return CLIMATE_LEGEND_COLORS[2];
     if (value < 0) return CLIMATE_LEGEND_COLORS[3];
-    if (value === 0) return CLIMATE_ZERO_COLOR;
     if (value <= 25) return CLIMATE_LEGEND_COLORS[4];
     if (value <= 50) return CLIMATE_LEGEND_COLORS[5];
     if (value <= 75) return CLIMATE_LEGEND_COLORS[6];
@@ -113,7 +123,7 @@ export function climateTargetColor(value: number | null | undefined): string {
 /** Chart marks use one dark color per direction so a value near 0 stays as visible as a large one. */
 export function climateChartColor(value: number | null | undefined): string {
     if (value == null || !Number.isFinite(value) || value === 0) return '#57534e';
-    return value < 0 ? '#1f7a5c' : '#c2410c';
+    return value < 0 ? '#324635' : '#c2410c';
 }
 
 function climateDirectionNote(normalizedValue: number | null, originalValue: string, originalUnit: string): string {

@@ -38,7 +38,7 @@ function ensureStyles(): void {
             bottom: 58px;
         }
         #world-map-container.has-data-attribution .cpa-download-menu,
-        #world-map-container.has-data-attribution .cpa-filter-menu {
+        #world-map-container.has-data-attribution .cpa-filter-menu:not(.is-pinned) {
             bottom: 58px;
         }
         #map-data-attribution .map-data-source-line { margin: 0; }

@@ -5,8 +5,9 @@ import { dsvFormat } from 'd3';
 
 const source = readFileSync(new URL('../src/normalized-targets.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { readTargetNumber, readTargetDetails, climateTargetColor, targetDetailsHtml, progressionDetailsHtml, selectProgressionSeries, TARGET_NO_DATA_COLOR,
-    CLIMATE_POSITIVE_OVERFLOW_COLOR, CLIMATE_ZERO_COLOR, CLIMATE_LEGEND_COLORS, climateTargetTypeGloss,
+const { readTargetNumber, readTargetDetails, climateTargetColor, targetDetailsHtml, progressionDetailsHtml, selectProgressionSeries,
+    CLIMATE_NO_NORMALIZED_COLOR,
+    CLIMATE_POSITIVE_OVERFLOW_COLOR, CLIMATE_LEGEND_COLORS, climateTargetTypeGloss,
     climateYearGroup, selectDisplayedClimateTarget, selectAccumulatedClimateTarget, selectEarlierClimateTarget } = await import(
     `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
@@ -15,8 +16,8 @@ for (const missing of [null, undefined, '', ' ', 'NA', 'NaN', 'Infinity', '12bad
 }
 assert.equal(readTargetNumber('0'), 0);
 assert.equal(readTargetNumber('-65'), -65);
-assert.equal(climateTargetColor(null), TARGET_NO_DATA_COLOR);
-assert.equal(climateTargetColor(NaN), TARGET_NO_DATA_COLOR);
+assert.equal(climateTargetColor(null), CLIMATE_NO_NORMALIZED_COLOR);
+assert.equal(climateTargetColor(NaN), CLIMATE_NO_NORMALIZED_COLOR);
 assert.equal(climateTargetColor(-101), CLIMATE_LEGEND_COLORS[0]);
 assert.equal(climateTargetColor(-100), CLIMATE_LEGEND_COLORS[0]);
 assert.equal(climateTargetColor(101), CLIMATE_POSITIVE_OVERFLOW_COLOR);
@@ -50,8 +51,9 @@ assert.match(targetDetailsHtml(readTargetDetails({
     Target_normalized: '25000000', Target_average: '-20', Target_unit: 'Percent', Target_type: 'BAU',
 }), true), /percent change in economy-wide GHG emissions from 1990/);
 assert.notEqual(climateTargetColor(-65), climateTargetColor(65));
-assert.equal(climateTargetColor(0), CLIMATE_ZERO_COLOR);
-assert.equal(CLIMATE_LEGEND_COLORS.includes(CLIMATE_ZERO_COLOR), false);
+assert.equal(climateTargetColor(0), CLIMATE_LEGEND_COLORS[4]);
+assert.equal(climateTargetColor(3.64), CLIMATE_LEGEND_COLORS[4]);
+assert.equal(climateTargetColor(-1), CLIMATE_LEGEND_COLORS[3]);
 assert.equal(climateTargetTypeGloss('BAU'), 'change from a business-as-usual path, not from 1990 emissions');
 assert.equal(climateTargetTypeGloss('Intensity'), 'change in emissions per unit of activity, not a change in total emissions from 1990');
 const missing = readTargetDetails({ Target_normalized: '', Target_average: '-65', Target_unit: 'Percent',
@@ -103,7 +105,7 @@ for (const [name, expected] of [['targets_data.csv', 1213], ['climate_targets_da
         const target = readTargetDetails(row);
         assert.equal(target.targetValue, row.Target_normalized.trim() ? Number(row.Target_normalized) : null);
         assert.equal(target.originalValue, row.Target_average.trim());
-        if (target.targetValue == null) assert.equal(climateTargetColor(target.targetValue), TARGET_NO_DATA_COLOR);
+        if (target.targetValue == null) assert.equal(climateTargetColor(target.targetValue), CLIMATE_NO_NORMALIZED_COLOR);
     }
     console.log(`${name}: ${rows.length} observations preserve normalized and original values`);
 }

@@ -11,9 +11,8 @@ import { renderBuildCodesOnMap, getBuildCodeAsOfYear } from './build-codes';
 import { downloadFullDataset, downloadFullDatasetCsv } from './dataset-download';
 import { registerMapFilterMenu, registerPolicyFilterMenu, rowPasses, defaultFilterState, type PolicyFilterState } from './policy-filter';
 import { readTargetDetails, targetDetailsHtml, climateTargetColor, climateChartColor, TARGET_NO_DATA_COLOR,
-    CLIMATE_LEGEND_COLORS, CLIMATE_POSITIVE_OVERFLOW_COLOR,
-    CLIMATE_ZERO_COLOR, CLIMATE_NO_TARGET_COLOR, climateNormalizedValueIsDisplayed,
-    selectAccumulatedClimateTarget, climateYearGroup, CLIMATE_YEAR_GROUPS,
+    CLIMATE_LEGEND_COLORS, climateNormalizedValueIsDisplayed,
+    selectDisplayedClimateTarget, climateYearInterval, CLIMATE_YEAR_GROUPS,
     type ClimateYearGroup,
     selectProgressionSeries, progressionDetailsHtml, escapeTargetHtml, type ProgressionBasis } from './normalized-targets';
 
@@ -600,6 +599,37 @@ const svg = d3.select("#world-map")
     .attr("preserveAspectRatio", "xMidYMid meet");
 
 const g = svg.append("g");
+
+/** Stripes when a renewable target's normalized share differs from the original value. */
+const reDiffHatchDefs = svg.append('defs');
+const reDiffHatches = new Map<string, string>();
+function renewableNormalizedDiffers(target: { targetValue?: number | null; originalValue?: string }): boolean {
+    const normalized = Number(target.targetValue);
+    const original = Number(String(target.originalValue ?? '').trim());
+    if (!Number.isFinite(normalized) || !Number.isFinite(original)) return false;
+    return Math.abs(normalized - original) > 0.05;
+}
+function renewableDiffFill(color: string): string {
+    const existing = reDiffHatches.get(color);
+    if (existing) return existing;
+    const id = `re-diff-hatch-${reDiffHatches.size}`;
+    const pattern = reDiffHatchDefs.append('pattern')
+        .attr('id', id)
+        .attr('class', 're-diff-hatch')
+        .attr('patternUnits', 'userSpaceOnUse')
+        .attr('width', 8)
+        .attr('height', 8);
+    pattern.append('rect').attr('width', 8).attr('height', 8).attr('fill', color);
+    pattern.append('path')
+        .attr('d', 'M-2,2 l4,-4 M0,8 l8,-8 M6,10 l4,-4')
+        .attr('stroke', 'rgba(255,255,255,0.9)')
+        .attr('stroke-width', 1.6)
+        .attr('fill', 'none');
+    const fill = `url(#${id})`;
+    reDiffHatches.set(color, fill);
+    return fill;
+}
+
 let regulationsG: d3.Selection<SVGGElement, unknown, any, any>;
 
 const projection = geoMercator()
@@ -626,6 +656,7 @@ const zoom = d3.zoom()
     .translateExtent([[-500, -500], [width + 500, height + 500]])
     .on('zoom', (event) => {
         g.attr('transform', event.transform);
+        svg.selectAll('.re-diff-hatch').attr('patternTransform', `scale(${1 / (event.transform.k || 1)})`);
     });
 
 svg.call(zoom as any);
@@ -691,42 +722,34 @@ const DEFAULT_TARGET_YEAR_GROUP: TargetYearGroup = '2030';
 let currentTargetYearGroup: TargetYearGroup = DEFAULT_TARGET_YEAR_GROUP;
 let currentClimateTargetYearGroup: ClimateYearGroup = '2030';
 
- // Helper to map a target year to a year group
- function getYearGroup(year: number): TargetYearGroup | null {
-     if (!Number.isFinite(year)) return null;
-     // Groups as described: 
-     // 2020: targets until 2020 plus 5 years => <= 2025
-     // 2030: 2025 to 2035 (inclusive overlap at boundaries)
-    // 2050: 2035 and beyond (to infinity)
-     if (year <= 2025) return '2020';
-     if (year >= 2025 && year <= 2035) return '2030';
-    if (year >= 2035) return '2050'; // Changed: now includes all years >= 2035
-     return null;
- }
+/** 2020: through 2025. 2030: 2026–2034. 2050: 2035 and later. */
+function renewableYearInterval(group: TargetYearGroup): string {
+    switch (group) {
+        case '2020': return '–2025';
+        case '2030': return '2026–2034';
+        case '2050': return '2035–';
+    }
+}
 
- /** Latest target (by decision year) for the selected year group, falling back to earlier groups when missing. */
- function selectTargetForYearGroup<T extends Record<string, unknown>>(
-     targets: T[],
-     selectedGroup: TargetYearGroup,
-     options: { yearField: keyof T; decisionField: keyof T }
- ): T | null {
-     if (!targets.length) return null;
+function getYearGroup(year: number): TargetYearGroup | null {
+    if (!Number.isFinite(year)) return null;
+    if (year <= 2025) return '2020';
+    if (year <= 2034) return '2030';
+    return '2050';
+}
 
-     const { yearField, decisionField } = options;
-     const selectedIdx = TARGET_YEAR_GROUP_ORDER.indexOf(selectedGroup);
-
-     for (let i = selectedIdx; i >= 0; i--) {
-         const group = TARGET_YEAR_GROUP_ORDER[i];
-         const matching = targets.filter((target) => getYearGroup(Number(target[yearField])) === group);
-         if (matching.length > 0) {
-             return matching.sort(
-                 (a, b) => Number(b[decisionField]) - Number(a[decisionField])
-             )[0];
-         }
-     }
-
-     return null;
- }
+/** Latest target whose target year falls inside the selected interval. Earlier years are not carried forward. */
+function selectTargetForYearGroup<T extends Record<string, unknown>>(
+    targets: T[],
+    selectedGroup: TargetYearGroup,
+    options: { yearField: keyof T; decisionField: keyof T }
+): T | null {
+    if (!targets.length) return null;
+    const { yearField, decisionField } = options;
+    const matching = targets.filter((target) => getYearGroup(Number(target[yearField])) === selectedGroup);
+    if (!matching.length) return null;
+    return matching.sort((a, b) => Number(b[decisionField]) - Number(a[decisionField]))[0];
+}
 
 let allData: any = {};
 
@@ -823,7 +846,8 @@ function registerTargetFilterMenu(
     const menu = registerMapFilterMenu(
         container,
         isClimate ? 'Filter climate targets' : 'Filter renewables targets',
-        isClimate ? 'climate' : 'targets'
+        isClimate ? 'climate' : 'targets',
+        true,
     );
     const defaultTargetType = currentTargetType;
     const getYear = () => isClimate ? currentClimateTargetYearGroup : currentTargetYearGroup;
@@ -832,24 +856,18 @@ function registerTargetFilterMenu(
         onChange();
     };
 
-    const climateYearNotes: Record<ClimateYearGroup, string> = {
-        '2020': 'up to 2025',
-        '2030': 'latest by 2034',
-        '2035': 'latest by 2039',
-        '2050': 'latest target',
-    };
     const years = isClimate
         ? addTargetFilterChoices(
-            menu.panel, `${mode}-year`, 'Target year (latest)',
-            CLIMATE_YEAR_GROUPS.map((year) => ({ value: year, label: year, note: climateYearNotes[year] })),
+            menu.panel, `${mode}-year`, 'Target year',
+            CLIMATE_YEAR_GROUPS.map((year) => ({ value: year, label: year, note: climateYearInterval(year) })),
             currentClimateTargetYearGroup, (year) => {
                 currentClimateTargetYearGroup = year;
                 commit();
             }
         )
         : addTargetFilterChoices(
-            menu.panel, `${mode}-year`, 'Target year (latest)',
-            TARGET_YEAR_GROUP_ORDER.map((year) => ({ value: year, label: year })),
+            menu.panel, `${mode}-year`, 'Target year',
+            TARGET_YEAR_GROUP_ORDER.map((year) => ({ value: year, label: year, note: renewableYearInterval(year) })),
             currentTargetYearGroup, (year) => {
                 currentTargetYearGroup = year;
                 commit();
@@ -871,20 +889,6 @@ function registerTargetFilterMenu(
     ) : null;
     if (types) types.fieldset.classList.add('target-filter-types');
 
-    menu.resetBtn.addEventListener('click', () => {
-        if (isClimate) {
-            currentClimateTargetYearGroup = '2030';
-            years.select('2030');
-        } else {
-            currentTargetYearGroup = DEFAULT_TARGET_YEAR_GROUP;
-            years.select(DEFAULT_TARGET_YEAR_GROUP);
-        }
-        if (types) {
-            currentTargetType = defaultTargetType;
-            types.select(defaultTargetType);
-        }
-        commit();
-    });
     return menu;
 }
 
@@ -1715,7 +1719,9 @@ Promise.all([
                     decisionField: 'decisionYear',
                 });
                 if (selectedTarget) {
-                    return selectedTarget.targetValue == null ? TARGET_NO_DATA_COLOR : currentColorScale(selectedTarget.targetValue);
+                    if (selectedTarget.targetValue == null) return TARGET_NO_DATA_COLOR;
+                    const color = currentColorScale(selectedTarget.targetValue);
+                    return renewableNormalizedDiffers(selectedTarget) ? renewableDiffFill(color) : color;
                 }
                 return '#d4d4d4';
             }
@@ -1726,19 +1732,14 @@ Promise.all([
             
             if (countryCode && allClimateTargets[countryCode] && currentColorScale) {
                 const targets = allClimateTargets[countryCode];
-                const selectedTarget = selectAccumulatedClimateTarget(targets, currentClimateTargetYearGroup, {
+                const selectedTarget = selectDisplayedClimateTarget(targets, currentClimateTargetYearGroup, {
                     yearField: 'yearTarget',
                     decisionField: 'yearDecision',
                 });
 
-                if (selectedTarget) {
-                    return currentColorScale(selectedTarget.targetValue);
-                }
-
-                return CLIMATE_NO_TARGET_COLOR;
-            } else {
-                return '#b0b0b0';
+                if (selectedTarget) return currentColorScale(selectedTarget.targetValue);
             }
+            return '#b0b0b0';
         } else if (currentMapType === 'ev') {
             // EV Support Policies data
             const evPolicyData = allData.ev.data || {};
@@ -1772,9 +1773,12 @@ Promise.all([
             });
             if (targetInfo) {
                 const decisionLabel = (targetInfo as any).decisionYear ?? (targetInfo as any).decisionDate ?? 'Not available';
-                return `<strong>${countryName}</strong><br/>${targetDetailsHtml(targetInfo as any)}<br/>Target year: ${targetInfo.targetYear}<br/>Decision: ${decisionLabel}`;
+                const hydroNote = renewableNormalizedDiffers(targetInfo)
+                    ? '<br/>The normalized value differs from the original target because hydropower is included.'
+                    : '';
+                return `<strong>${countryName}</strong><br/>${targetDetailsHtml(targetInfo as any)}<br/>Target year: ${targetInfo.targetYear}<br/>Decision: ${decisionLabel}${hydroNote}`;
             } else if (countryTargets.length > 0) {
-                return `<strong>${countryName}</strong><br/>No ${displayName} target data for ${currentTargetYearGroup}`;
+                return `<strong>${countryName}</strong><br/>No ${displayName} in ${renewableYearInterval(currentTargetYearGroup)}`;
             } else {
                 return `<strong>${countryName}</strong><br/>No ${displayName} target data`;
             }
@@ -1782,7 +1786,7 @@ Promise.all([
             const allClimateTargets = allData.climateTargets.allData || {};
             if (allClimateTargets[countryCode]) {
                 const targets = allClimateTargets[countryCode];
-                const selectedTarget = selectAccumulatedClimateTarget(targets, currentClimateTargetYearGroup, {
+                const selectedTarget = selectDisplayedClimateTarget(targets, currentClimateTargetYearGroup, {
                     yearField: 'yearTarget',
                     decisionField: 'yearDecision',
                 });
@@ -1791,15 +1795,11 @@ Promise.all([
                     const value = Number(selectedTarget.targetValue);
                     const figure = Number.isFinite(value)
                         ? `${value > 0 ? '+' : ''}${fmt1(value)}% from 1990`
-                        : 'No normalized value';
-                    const targetYear = Number(selectedTarget.yearTarget);
-                    const carried = climateYearGroup(targetYear) !== currentClimateTargetYearGroup && Number.isFinite(targetYear)
-                        ? ` (${targetYear} target)`
-                        : '';
-                    return `<strong>${countryName}</strong><br/>${figure}${carried}`;
+                        : 'No normalized target';
+                    return `<strong>${countryName}</strong><br/>${figure}`;
                 }
 
-                return `<strong>${countryName}</strong><br/>No target by ${currentClimateTargetYearGroup}`;
+                return `<strong>${countryName}</strong><br/>No target in ${climateYearInterval(currentClimateTargetYearGroup)}`;
             } else {
                 return `<strong>${countryName}</strong><br/>No climate target data`;
             }
@@ -1826,13 +1826,7 @@ Promise.all([
                 <p class="map-choropleth-legend-title">Normalized climate target<br/><span>Change from 1990 emissions</span></p>
                 <div class="climate-legend-direction"><span>Reductions</span><span>Increases</span></div>
                 <div class="climate-legend-bins" aria-hidden="true">${CLIMATE_LEGEND_COLORS.map(color => `<span style="background:${color}"></span>`).join('')}</div>
-                <div class="climate-legend-ticks"><span>−100%</span><span>0%</span><span>+100%</span></div>
-                <div class="climate-legend-zero"><i style="background:${CLIMATE_ZERO_COLOR}"></i><span>0%, no change from 1990</span></div>
-                <div class="climate-legend-overflow">
-                    <span><i style="background:${CLIMATE_POSITIVE_OVERFLOW_COLOR}"></i>+100% and above</span>
-                </div>
-                <div class="climate-legend-missing"><i style="background:${TARGET_NO_DATA_COLOR}"></i><span>No normalized value</span></div>
-                <div class="climate-legend-missing"><i style="background:${CLIMATE_NO_TARGET_COLOR}"></i><span>No target by this year</span></div>`;
+                <div class="climate-legend-ticks"><span>−100%</span><span>0%</span><span>+100%</span></div>`;
             legendEl.classList.add('is-visible');
             legendEl.removeAttribute('aria-hidden');
             return;
@@ -1924,9 +1918,22 @@ Promise.all([
                 .scale(europeScale));
     }
 
+    const TARGET_INFO_NOTES: Partial<Record<MapType, string>> = {
+        climateTargets: 'To enable cross-country and temporal comparisons, climate targets are normalized as percentage changes relative to 1990 emissions. Normalization is only for economy-wide GHG targets, including sector- or gas-specific targets that can be aggregated to the economy-wide level. Detailed formulas are provided in the dataset metadata.',
+        targets: 'To enable cross-country and temporal comparisons, renewable energy targets are normalized as percentage shares of all renewable technologies, including hydropower. Normalization is only for all-technology targets, including technology-specific targets that can be aggregated to the all-technology level. Detailed formulas are provided in the dataset metadata.',
+    };
     const filterMenus: Partial<Record<MapType, { setVisible(visible: boolean): void; open?(): void }>> = {};
     let autoOpenedFilter: MapType | null = null;
+    function syncTargetInfo() {
+        const box = document.getElementById('target-info');
+        const note = document.getElementById('target-info-note');
+        if (!box || !note) return;
+        const text = TARGET_INFO_NOTES[currentMapType] ?? '';
+        box.hidden = !text;
+        note.textContent = text;
+    }
     function syncFilterVisibility() {
+        syncTargetInfo();
         for (const [mode, menu] of Object.entries(filterMenus)) {
             menu.setVisible(mode === currentMapType);
         }
@@ -1951,11 +1958,17 @@ Promise.all([
 
         syncMapDataAttribution();
 
-        g.selectAll(".country")
+        g.selectAll<SVGPathElement, any>(".country")
             .transition()
             .duration(MAP_COLOR_TRANSITION_MS)
             .ease(d3.easeCubicInOut)
-            .attr("fill", (d: any) => getCountryColor(d.id));
+            .attrTween("fill", function (d) {
+                const next = getCountryColor(d.id);
+                const prev = this.getAttribute("fill") || next;
+                if (next.startsWith("url(") || prev.startsWith("url(")) return () => next;
+                const blend = d3.interpolate(prev, next);
+                return (t: number) => blend(t);
+            });
         
         // Update legend colors
         updateLegendColors(currentMapType);
@@ -2582,7 +2595,7 @@ const fmt1 = (v: any) => {
                     appendTargetLineStyleLegend(svg, {
                         x: margin.left + width - 168,
                         bottom: margin.top + height - 12,
-                        lineColor: '#238b6b',
+                        lineColor: '#324635',
                     });
                 } else {
                     leftContainer.insertAdjacentHTML('beforeend', `
@@ -4049,13 +4062,14 @@ const fmt1 = (v: any) => {
     // Initial map update to load the correct data based on currentMapType
     updateMap();
 
-    function formatYearGroupLabel(group: TargetYearGroup): string {
-        return `Target year ${group} (latest)`;
+    function formatYearGroupLabel(group: string, climate = false): string {
+        const interval = climate ? climateYearInterval(group as ClimateYearGroup) : renewableYearInterval(group as TargetYearGroup);
+        return `Target years ${interval}`;
     }
 
     function getMapExportCaption() {
         const yearLabel = formatYearGroupLabel(currentTargetYearGroup);
-        const climateYearLabel = formatYearGroupLabel(currentClimateTargetYearGroup);
+        const climateYearLabel = formatYearGroupLabel(currentClimateTargetYearGroup, true);
 
         if (currentMapType === 'regulations') {
             return {
@@ -4088,7 +4102,7 @@ const fmt1 = (v: any) => {
                 return {
                     title: 'Climate Targets',
                     subtitle: `World map · ${climateYearLabel}`,
-                    legend: 'Normalized percent change from 1990 economy-wide GHG emissions, for the latest target by the selected year. An earlier target is used when that year has none. Unconditional is used when one exists. Green: reduction, including below −100%. Cream: no change (0%). Orange/red: increase, including above +100%. Light grey: no normalized value. Darker grey: no target by the selected year.',
+                    legend: 'Normalized percent change from 1990 economy-wide GHG emissions, for targets whose target year falls in the selected interval. Unconditional is used when one exists. Green: reduction, including below −100%. Light orange includes 0% and small increases. Orange/red: larger increases, including above +100%. Pale green: no normalized target. Grey: no target for the selected years.',
                 };
             default:
                 return { title: 'Climate Policy Atlas Map', subtitle: 'World map' };

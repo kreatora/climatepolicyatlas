@@ -185,6 +185,44 @@
         .map-choropleth-legend.is-visible {
             display: block;
         }
+        .target-info {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 40;
+        }
+        .target-info[hidden] { display: none; }
+        .target-info-button {
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border: 1px solid rgba(100, 116, 139, 0.45);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.92);
+            color: rgb(51, 65, 85);
+            font: italic 700 13px/20px Georgia, serif;
+            cursor: help;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+        }
+        .target-info-note {
+            display: none;
+            position: absolute;
+            top: 0;
+            right: 30px;
+            width: min(340px, calc(100vw - 80px));
+            margin: 0;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #fff;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+            color: #334155;
+            font: 400 12px/1.45 var(--font-body, 'DM Sans', system-ui, sans-serif);
+        }
+        .target-info:hover .target-info-note,
+        .target-info:focus-within .target-info-note {
+            display: block;
+        }
         #world-map-container.has-data-attribution .map-choropleth-legend {
             bottom: 58px;
         }
@@ -244,12 +282,12 @@
         }
         .climate-legend-ticks { margin-top: 4px; font-weight: 700; }
         .climate-legend-overflow { margin-top: 10px; }
-        .climate-legend-overflow span, .climate-legend-missing, .climate-legend-zero {
+        .climate-legend-overflow span, .climate-legend-missing {
             display: flex;
             align-items: flex-start;
             gap: 5px;
         }
-        .climate-legend-overflow i, .climate-legend-missing i, .climate-legend-zero i {
+        .climate-legend-overflow i, .climate-legend-missing i {
             display: inline-block;
             width: 12px;
             height: 10px;
@@ -257,11 +295,14 @@
             border-radius: 2px;
             flex-shrink: 0;
         }
-        .climate-legend-missing, .climate-legend-zero {
+        .climate-legend-missing {
             margin-top: 7px;
             font-size: 11px;
             line-height: 1.35;
             color: #475569;
+        }
+        .climate-legend-missing i.is-near-white {
+            box-shadow: inset 0 0 0 1px rgba(100, 116, 139, 0.35);
         }
         .climate-target-definition {
             flex: 0 0 auto;
@@ -304,9 +345,9 @@
             text-decoration: none;
         }
         .target-value-legend button:hover { opacity: 1; }
-        .target-value-legend button:focus-visible { outline: 2px solid #238b6b; outline-offset: 2px; border-radius: 3px; }
+        .target-value-legend button:focus-visible { outline: 2px solid var(--color-primary-light); outline-offset: 2px; border-radius: 3px; }
         .target-value-legend-line { width: 20px; height: 3px; background: #475569; }
-        .target-value-legend button.is-active .target-value-legend-line { background: #238b6b; }
+        .target-value-legend button.is-active .target-value-legend-line { background: var(--color-primary-light); }
         .regulations-filter-group {
             flex: 0 0 auto;
         }
@@ -712,7 +753,7 @@
         }
         .cpa-filter-tone-policies { --cpa-filter-accent: #006d2c; }
         .cpa-filter-tone-targets { --cpa-filter-accent: #2171b5; }
-        .cpa-filter-tone-climate { --cpa-filter-accent: #238b6b; }
+        .cpa-filter-tone-climate { --cpa-filter-accent: var(--color-primary-light); }
         .target-filter-choices label > span {
             display: block;
             padding: 4px 6px;
@@ -889,9 +930,9 @@
             display: block;
         }
     </style>
-  <script type="module" crossorigin src="./assets/worldMap.z37EnxI7.js"></script>
+  <script type="module" crossorigin src="./assets/worldMap.C46TRUAf.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/input.CqUapxe5.js">
-  <link rel="modulepreload" crossorigin href="./assets/dataset-download.Bihok8kh.js">
+  <link rel="modulepreload" crossorigin href="./assets/dataset-download.D-xCj--X.js">
   <link rel="stylesheet" crossorigin href="./assets/main.2kTsptRG.css">
   <link rel="stylesheet" crossorigin href="./assets/shared.BoYeBbxS.css">
   <meta name="description" content="Interactive map of climate and energy policy: renewable electricity support, electric vehicle support, renewable energy and emission reduction targets, and siting regulations by country.">
@@ -995,6 +1036,10 @@
 
                 <!-- Fixed map surface — regulations render on the same SVG as policy modes. -->
                 <div id="world-map-container" class="relative map-surface">
+                    <div id="target-info" class="target-info" hidden>
+                        <button type="button" class="target-info-button" aria-label="About normalization" aria-describedby="target-info-note">i</button>
+                        <p id="target-info-note" class="target-info-note" role="tooltip"></p>
+                    </div>
                     <svg id="world-map" class="map-surface"></svg>
                     <div id="map-choropleth-legend" class="map-choropleth-legend" aria-hidden="true"></div>
                     <div class="regulations-map-panel-legend" id="regulations-map-panel-legend"></div>

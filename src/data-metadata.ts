@@ -119,10 +119,10 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
             'A normalized value is the percent change in economy-wide greenhouse-gas emissions from 1990. It is used so targets can be compared across countries and years. The formulas are in the dataset metadata.',
             'Normalization uses economy-wide GHG emissions. Sector-specific and gas-specific targets are normalized only when they can be aggregated into an economy-wide target.',
             'The original value is the target as adopted, in its stated unit. Target type names that target’s reference: baseline (a stated base year), BAU (a business-as-usual path), trajectory (an emissions level), or intensity (emissions per unit of activity). The reference is 1990 only when the base year is 1990.',
-            'The map colors values from −100% to +100% in bands of 25 percentage points. A value below −100% uses the strongest reduction color, and a value above +100% uses the strongest increase color. Exact 0% has its own color, because it is no change from 1990.',
+            'The map colors values from −100% to +100% in bands of 25 percentage points. A value below −100% uses the strongest reduction color, and a value above +100% uses the strongest increase color. A value of 0% uses the same light orange as a small increase.',
             'When a country has both an unconditional and a conditional target for the year used on the map, the map uses the unconditional target. A conditional target depends on support.',
-            'The year control is a horizon. 2020 means up to 2025, 2030 means the latest target by 2034, 2035 means the latest by 2039, and 2050 means the latest target. If the selected year has no target, the map uses the latest earlier one. Darker grey means no target by that year.',
-            'Light grey means the normalized value is missing. The original value and target type remain available.',
+            'Each year button is an interval of target years: 2020 is through 2025, 2030 is 2026–2034, 2035 is 2035–2039, and 2050 is 2040 and later. A target from another interval is not carried forward. Grey means no target in that interval, including countries with no climate target.',
+            'Pale green means the country has a target, but not a normalized one. The original value and target type remain available.',
         ],
         relatedLinks: [
             { label: 'Zenodo dataset', url: zenodoUrl(ZENODO_RECORD_IDS.climateTargets) },
