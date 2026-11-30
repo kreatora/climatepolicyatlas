@@ -859,7 +859,7 @@ function registerTargetFilterMenu(
     const years = isClimate
         ? addTargetFilterChoices(
             menu.panel, `${mode}-year`, 'Target year',
-            CLIMATE_YEAR_GROUPS.map((year) => ({ value: year, label: year, note: climateYearInterval(year) })),
+            CLIMATE_YEAR_GROUPS.map((year) => ({ value: year, label: climateYearInterval(year) })),
             currentClimateTargetYearGroup, (year) => {
                 currentClimateTargetYearGroup = year;
                 commit();
@@ -867,7 +867,7 @@ function registerTargetFilterMenu(
         )
         : addTargetFilterChoices(
             menu.panel, `${mode}-year`, 'Target year',
-            TARGET_YEAR_GROUP_ORDER.map((year) => ({ value: year, label: year, note: renewableYearInterval(year) })),
+            TARGET_YEAR_GROUP_ORDER.map((year) => ({ value: year, label: renewableYearInterval(year) })),
             currentTargetYearGroup, (year) => {
                 currentTargetYearGroup = year;
                 commit();
