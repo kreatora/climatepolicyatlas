@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>World Map - Climate Policy Atlas</title>
+    <title>World Map - Climate Policy Atlas</title>
     <!-- Typography loaded via self-hosted @font-face in shared.css (GDPR-compliant) -->
-    <!-- Shared styles (single source of truth) -->
+    <!-- Shared styles (single source of truth) -->
     <style>
         /* Page-specific styles for World Map */
         #world-map-container {
@@ -174,7 +174,7 @@
             bottom: 12px;
             z-index: 8;
             max-width: min(220px, calc(100% - 24px));
-            padding: 8px 10px 9px;
+            padding: 6px 8px 7px;
             border-radius: 10px;
             background: rgba(255, 255, 255, 0.92);
             border: 1px solid rgba(148, 163, 184, 0.35);
@@ -228,7 +228,7 @@
         }
         .map-choropleth-legend-title {
             margin: 0 0 6px;
-            font-size: 9.5px;
+            font-size: 9px;
             font-weight: 600;
             line-height: 1.3;
             color: #334155;
@@ -254,13 +254,26 @@
             min-width: 1.2em;
             text-align: center;
         }
+        .map-choropleth-legend-pattern {
+            display: flex;
+            align-items: flex-start;
+            gap: 5px;
+            margin-top: 5px;
+            font-size: 9px;
+            line-height: 1.25;
+            color: #475569;
+        }
+        .map-choropleth-legend-pattern svg {
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
         .map-choropleth-legend.is-climate-targets {
-            width: 280px;
-            max-width: min(280px, calc(100% - 24px));
-            padding: 12px;
+            width: 220px;
+            max-width: min(220px, calc(100% - 24px));
+            padding: 8px;
         }
         .is-climate-targets .map-choropleth-legend-title {
-            font-size: 12px;
+            font-size: 9.5px;
         }
         .is-climate-targets .map-choropleth-legend-title span {
             font-weight: 400;
@@ -268,15 +281,15 @@
         .climate-legend-direction, .climate-legend-ticks, .climate-legend-overflow {
             display: flex;
             justify-content: space-between;
-            gap: 12px;
+            gap: 8px;
             color: #334155;
-            font-size: 11px;
+            font-size: 9px;
         }
-        .climate-legend-direction { margin-bottom: 5px; }
+        .climate-legend-direction { margin-bottom: 3px; }
         .climate-legend-bins {
             display: grid;
             grid-template-columns: repeat(8, 1fr);
-            height: 10px;
+            height: 7px;
             border-radius: 3px;
             overflow: hidden;
         }
@@ -297,7 +310,7 @@
         }
         .climate-legend-missing {
             margin-top: 7px;
-            font-size: 11px;
+            font-size: 9px;
             line-height: 1.35;
             color: #475569;
         }
@@ -930,9 +943,9 @@
             display: block;
         }
     </style>
-  <script type="module" crossorigin src="./assets/worldMap.DqJh5GLL.js"></script>
+  <script type="module" crossorigin src="./assets/worldMap.s-FCKuAA.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/input.CqUapxe5.js">
-  <link rel="modulepreload" crossorigin href="./assets/dataset-download.BHLJHCTg.js">
+  <link rel="modulepreload" crossorigin href="./assets/dataset-download.D0ArMdUp.js">
   <link rel="stylesheet" crossorigin href="./assets/main.2kTsptRG.css">
   <link rel="stylesheet" crossorigin href="./assets/shared.BoYeBbxS.css">
   <meta name="description" content="Interactive map of climate and energy policy: renewable electricity support, electric vehicle support, renewable energy and emission reduction targets, and siting regulations by country.">
@@ -1117,6 +1130,6 @@
             <p style="margin: 0;">Last updated: March 2026</p>
         </div>
     </footer>
-
+
 </body>
 </html>

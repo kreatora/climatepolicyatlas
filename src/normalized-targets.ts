@@ -18,6 +18,7 @@ export function readTargetDetails(row: Record<string, unknown>) {
         originalTargetType: field(row, 'Target_type'),
         yearBase: field(row, 'Year_base'),
         conditionality: field(row, 'Conditionality'),
+        longTermType: field(row, 'Long_term_type'),
         normalizationReason: field(row, 'Reason_normalization'),
     };
 }

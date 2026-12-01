@@ -600,34 +600,52 @@ const svg = d3.select("#world-map")
 
 const g = svg.append("g");
 
-/** Stripes when a renewable target's normalized share differs from the original value. */
-const reDiffHatchDefs = svg.append('defs');
-const reDiffHatches = new Map<string, string>();
+/** Reusable patterns for renewable normalization and climate long-term target types. */
+const targetPatternDefs = svg.append('defs');
+const targetPatterns = new Map<string, string>();
 function renewableNormalizedDiffers(target: { targetValue?: number | null; originalValue?: string }): boolean {
     const normalized = Number(target.targetValue);
     const original = Number(String(target.originalValue ?? '').trim());
     if (!Number.isFinite(normalized) || !Number.isFinite(original)) return false;
     return Math.abs(normalized - original) > 0.05;
 }
-function renewableDiffFill(color: string): string {
-    const existing = reDiffHatches.get(color);
+function targetPatternFill(color: string, style: 'stripes' | 'dots' | 'dashes', ink = 'rgba(255,255,255,0.7)', scaleWithMap = true): string {
+    const key = `${style}:${color}:${ink}:${scaleWithMap}`;
+    const existing = targetPatterns.get(key);
     if (existing) return existing;
-    const id = `re-diff-hatch-${reDiffHatches.size}`;
-    const pattern = reDiffHatchDefs.append('pattern')
+    const id = `target-map-pattern-${targetPatterns.size}`;
+    const pattern = targetPatternDefs.append('pattern')
         .attr('id', id)
-        .attr('class', 're-diff-hatch')
+        .attr('class', scaleWithMap ? 'target-map-pattern' : null)
         .attr('patternUnits', 'userSpaceOnUse')
-        .attr('width', 8)
-        .attr('height', 8);
-    pattern.append('rect').attr('width', 8).attr('height', 8).attr('fill', color);
-    pattern.append('path')
-        .attr('d', 'M-2,2 l4,-4 M0,8 l8,-8 M6,10 l4,-4')
-        .attr('stroke', 'rgba(255,255,255,0.9)')
-        .attr('stroke-width', 1.6)
-        .attr('fill', 'none');
+        .attr('patternTransform', scaleWithMap ? `scale(${1 / (d3.zoomTransform(svg.node()!).k || 1)})` : null)
+        .attr('width', 16)
+        .attr('height', 16);
+    pattern.append('rect').attr('width', 16).attr('height', 16).attr('fill', color);
+    if (style === 'stripes') {
+        pattern.append('path')
+            .attr('d', 'M-2,2 l4,-4 M0,16 l16,-16 M14,18 l4,-4')
+            .attr('stroke', ink)
+            .attr('stroke-width', 1.2)
+            .attr('fill', 'none');
+    } else if (style === 'dots') {
+        pattern.append('circle').attr('cx', 8).attr('cy', 8).attr('r', 1.3).attr('fill', ink);
+    } else {
+        pattern.append('path').attr('d', 'M5,8 H11').attr('stroke', ink).attr('stroke-width', 1.2).attr('stroke-linecap', 'round');
+    }
     const fill = `url(#${id})`;
-    reDiffHatches.set(color, fill);
+    targetPatterns.set(key, fill);
     return fill;
+}
+
+function climateLongTermFill(color: string, longTermType: string, scaleWithMap = true): string {
+    const value = longTermType.trim().toLowerCase();
+    const style = value === 'carbon neutrality' ? 'stripes'
+        : value === 'net zero' ? 'dots'
+        : value === 'climate neutrality' ? 'dashes' : null;
+    if (!style) return color;
+    const ink = d3.lab(color).l > 65 ? 'rgba(51,65,85,0.45)' : 'rgba(255,255,255,0.7)';
+    return targetPatternFill(color, style, ink, scaleWithMap);
 }
 
 let regulationsG: d3.Selection<SVGGElement, unknown, any, any>;
@@ -656,7 +674,7 @@ const zoom = d3.zoom()
     .translateExtent([[-500, -500], [width + 500, height + 500]])
     .on('zoom', (event) => {
         g.attr('transform', event.transform);
-        svg.selectAll('.re-diff-hatch').attr('patternTransform', `scale(${1 / (event.transform.k || 1)})`);
+        svg.selectAll('.target-map-pattern').attr('patternTransform', `scale(${1 / (event.transform.k || 1)})`);
     });
 
 svg.call(zoom as any);
@@ -1721,7 +1739,7 @@ Promise.all([
                 if (selectedTarget) {
                     if (selectedTarget.targetValue == null) return TARGET_NO_DATA_COLOR;
                     const color = currentColorScale(selectedTarget.targetValue);
-                    return renewableNormalizedDiffers(selectedTarget) ? renewableDiffFill(color) : color;
+                    return renewableNormalizedDiffers(selectedTarget) ? targetPatternFill(color, 'stripes') : color;
                 }
                 return '#d4d4d4';
             }
@@ -1737,7 +1755,7 @@ Promise.all([
                     decisionField: 'yearDecision',
                 });
 
-                if (selectedTarget) return currentColorScale(selectedTarget.targetValue);
+                if (selectedTarget) return climateLongTermFill(currentColorScale(selectedTarget.targetValue), selectedTarget.longTermType);
             }
             return '#b0b0b0';
         } else if (currentMapType === 'ev') {
@@ -1792,11 +1810,13 @@ Promise.all([
                 });
 
                 if (selectedTarget) {
-                    const value = Number(selectedTarget.targetValue);
-                    const figure = Number.isFinite(value)
+                    const value = selectedTarget.targetValue;
+                    const figure = value != null && Number.isFinite(value)
                         ? `${value > 0 ? '+' : ''}${fmt1(value)}% from 1990`
                         : 'No normalized target';
-                    return `<strong>${countryName}</strong><br/>${figure}`;
+                    const longTermNote = selectedTarget.longTermType
+                        ? `<br/>Long-term type: ${escapeTargetHtml(selectedTarget.longTermType)}` : '';
+                    return `<strong>${countryName}</strong><br/>${figure}${longTermNote}`;
                 }
 
                 return `<strong>${countryName}</strong><br/>No target in ${climateYearInterval(currentClimateTargetYearGroup)}`;
@@ -1826,7 +1846,22 @@ Promise.all([
                 <p class="map-choropleth-legend-title">Normalized climate target<br/><span>Change from 1990 emissions</span></p>
                 <div class="climate-legend-direction"><span>Reductions</span><span>Increases</span></div>
                 <div class="climate-legend-bins" aria-hidden="true">${CLIMATE_LEGEND_COLORS.map(color => `<span style="background:${color}"></span>`).join('')}</div>
-                <div class="climate-legend-ticks"><span>−100%</span><span>0%</span><span>+100%</span></div>`;
+                <div class="climate-legend-ticks"><span>−100%</span><span>0%</span><span>+100%</span></div>
+                <div class="map-choropleth-legend-pattern">
+                    <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" rx="2" fill="${climateLongTermFill(CLIMATE_LEGEND_COLORS[2], 'Carbon neutrality', false)}"/></svg>
+                    <span>Stripes: Carbon neutrality</span>
+                </div>
+                <div class="map-choropleth-legend-pattern">
+                    <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" rx="2" fill="${climateLongTermFill(CLIMATE_LEGEND_COLORS[2], 'Net zero', false)}"/></svg>
+                    <span>Dots: Net zero</span>
+                </div>
+                <div class="map-choropleth-legend-pattern">
+                    <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" rx="2" fill="${climateLongTermFill(CLIMATE_LEGEND_COLORS[2], 'Climate neutrality', false)}"/></svg>
+                    <span>Dashes: Climate neutrality</span>
+                </div>
+                <div class="map-choropleth-legend-pattern">
+                    <span>Other / unspecified: no pattern</span>
+                </div>`;
             legendEl.classList.add('is-visible');
             legendEl.removeAttribute('aria-hidden');
             return;
@@ -1874,7 +1909,11 @@ Promise.all([
                 <span class="map-choropleth-legend-end">${Math.round(minValue)}</span>
                 <div class="map-choropleth-legend-bar" style="background: linear-gradient(to right, ${gradientStops});"></div>
                 <span class="map-choropleth-legend-end">${Math.round(maxValue)}</span>
-            </div>`;
+            </div>${mapType === 'targets' ? `
+            <div class="map-choropleth-legend-pattern">
+                <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><rect width="18" height="12" rx="2" fill="${targetPatternFill(d3.interpolateBlues(0.65), 'stripes', undefined, false)}"/></svg>
+                <span>Stripes: normalized value includes hydropower and differs from the original target.</span>
+            </div>` : ''}`;
         legendEl.classList.add('is-visible');
         legendEl.removeAttribute('aria-hidden');
     }
@@ -4096,13 +4135,13 @@ const fmt1 = (v: any) => {
                 return {
                     title: `Renewable Energy Targets: ${currentTargetType}`,
                     subtitle: `World map · ${yearLabel}`,
-                    legend: 'Color scale: renewable target (%) by country',
+                    legend: 'Color scale: renewable target (%) by country. Stripes: normalized value includes hydropower and differs from the original target.',
                 };
             case 'climateTargets':
                 return {
                     title: 'Climate Targets',
                     subtitle: `World map · ${climateYearLabel}`,
-                    legend: 'Normalized percent change from 1990 economy-wide GHG emissions, for targets whose target year falls in the selected interval. Unconditional is used when one exists. Green: reduction, including below −100%. Light orange includes 0% and small increases. Orange/red: larger increases, including above +100%. Pale green: no normalized target. Grey: no target for the selected years.',
+                    legend: 'Normalized percent change from 1990 economy-wide GHG emissions, for targets whose target year falls in the selected interval. Unconditional is used when one exists. Stripes: Carbon neutrality. Dots: Net zero. Dashes: Climate neutrality. Patterns use Long_term_type; other types and blank values are unpatterned. Green: reduction, including below −100%. Light orange includes 0% and small increases. Orange/red: larger increases, including above +100%. Pale green: no normalized target. Grey: no target for the selected years.',
                 };
             default:
                 return { title: 'Climate Policy Atlas Map', subtitle: 'World map' };
