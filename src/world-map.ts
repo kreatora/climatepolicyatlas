@@ -683,44 +683,71 @@ type TargetMapType = 'targets' | 'climateTargets';
 const TARGET_YEAR_GROUP_ORDER: TargetYearGroup[] = ['2020', '2030', '2050'];
 const DEFAULT_TARGET_YEAR_GROUP: TargetYearGroup = '2030';
 let currentTargetYearGroup: TargetYearGroup = DEFAULT_TARGET_YEAR_GROUP;
-let currentClimateTargetYearGroup: TargetYearGroup = DEFAULT_TARGET_YEAR_GROUP;
+let currentClimateTargetYearGroup: ClimateYearGroup = '2030';
 
- // Helper to map a target year to a year group
- function getYearGroup(year: number): TargetYearGroup | null {
-     if (!Number.isFinite(year)) return null;
-     // Groups as described: 
-     // 2020: targets until 2020 plus 5 years => <= 2025
-     // 2030: 2025 to 2035 (inclusive overlap at boundaries)
-    // 2050: 2035 and beyond (to infinity)
-     if (year <= 2025) return '2020';
-     if (year >= 2025 && year <= 2035) return '2030';
-    if (year >= 2035) return '2050'; // Changed: now includes all years >= 2035
-     return null;
- }
+/** 2020: through 2025. 2030: 2026–2034. 2050: 2035 and later. */
+function renewableYearInterval(group: TargetYearGroup): string {
+    switch (group) {
+        case '2020': return 'Before 2025';
+        case '2030': return '2026–2034';
+        case '2050': return 'After 2035';
+    }
+}
 
- /** Latest target (by decision year) for the selected year group, falling back to earlier groups when missing. */
- function selectTargetForYearGroup<T extends Record<string, unknown>>(
-     targets: T[],
-     selectedGroup: TargetYearGroup,
-     options: { yearField: keyof T; decisionField: keyof T }
- ): T | null {
-     if (!targets.length) return null;
+function getYearGroup(year: number): TargetYearGroup | null {
+    if (!Number.isFinite(year)) return null;
+    if (year <= 2025) return '2020';
+    if (year <= 2034) return '2030';
+    return '2050';
+}
 
-     const { yearField, decisionField } = options;
-     const selectedIdx = TARGET_YEAR_GROUP_ORDER.indexOf(selectedGroup);
+/** Latest target whose target year falls inside the selected interval. Earlier years are not carried forward. */
+function selectTargetForYearGroup<T extends Record<string, unknown>>(
+    targets: T[],
+    selectedGroup: TargetYearGroup,
+    options: { yearField: keyof T; decisionField: keyof T }
+): T | null {
+    if (!targets.length) return null;
+    const { yearField, decisionField } = options;
+    const matching = targets.filter((target) => getYearGroup(Number(target[yearField])) === selectedGroup);
+    if (!matching.length) return null;
+    return matching.sort((a, b) => Number(b[decisionField]) - Number(a[decisionField]))[0];
+}
 
-     for (let i = selectedIdx; i >= 0; i--) {
-         const group = TARGET_YEAR_GROUP_ORDER[i];
-         const matching = targets.filter((target) => getYearGroup(Number(target[yearField])) === group);
-         if (matching.length > 0) {
-             return matching.sort(
-                 (a, b) => Number(b[decisionField]) - Number(a[decisionField])
-             )[0];
-         }
-     }
+// Climate year intervals, ported from main's normalized-targets.ts without the normalization code.
+type ClimateYearGroup = '2020' | '2030' | '2035' | '2050';
+const CLIMATE_YEAR_GROUPS: ClimateYearGroup[] = ['2020', '2030', '2035', '2050'];
 
-     return null;
- }
+/** 2020: through 2025. 2030: 2026–2034. 2035: 2035–2039. 2050: 2040 and later. */
+function climateYearInterval(group: ClimateYearGroup): string {
+    switch (group) {
+        case '2020': return 'Before 2025';
+        case '2030': return '2026–2034';
+        case '2035': return '2035–2039';
+        case '2050': return 'After 2040';
+    }
+}
+
+function climateYearGroup(year: number): ClimateYearGroup | null {
+    if (!Number.isFinite(year)) return null;
+    if (year <= 2025) return '2020';
+    if (year < 2035) return '2030';
+    if (year < 2040) return '2035';
+    return '2050';
+}
+
+/** Latest target in the selected interval. Unconditional targets take precedence. */
+function selectDisplayedClimateTarget<T extends Record<string, unknown>>(
+    targets: T[],
+    selected: ClimateYearGroup,
+    options: { yearField: keyof T; decisionField: keyof T },
+): T | null {
+    const matching = targets.filter((target) => climateYearGroup(Number(target[options.yearField])) === selected);
+    if (!matching.length) return null;
+    const unconditional = matching.filter((target) => String(target.conditionality ?? '').trim().toLowerCase() === 'unconditional');
+    const pool = unconditional.length > 0 ? unconditional : matching;
+    return pool.sort((a, b) => Number(b[options.decisionField]) - Number(a[options.decisionField]))[0];
+}
 
 let allData: any = {};
 
@@ -814,32 +841,36 @@ function registerTargetFilterMenu(
     targetTypes: RenewableTargetType[] = []
 ) {
     const isClimate = mode === 'climateTargets';
-    const menu = registerMapFilterMenu(container, isClimate ? 'Filter climate targets' : 'Filter renewables targets');
+    const menu = registerMapFilterMenu(
+        container,
+        isClimate ? 'Filter climate targets' : 'Filter renewables targets',
+        isClimate ? 'climate' : 'targets',
+        true,
+    );
     const defaultTargetType = currentTargetType;
     const getYear = () => isClimate ? currentClimateTargetYearGroup : currentTargetYearGroup;
-    const setYear = (year: TargetYearGroup) => {
-        if (isClimate) currentClimateTargetYearGroup = year;
-        else currentTargetYearGroup = year;
-    };
     const commit = () => {
         menu.setActive(getYear() !== DEFAULT_TARGET_YEAR_GROUP || (!isClimate && currentTargetType !== defaultTargetType));
         onChange();
     };
 
-    if (isClimate) {
-        const note = document.createElement('p');
-        note.className = 'cpa-filter-note';
-        note.textContent = 'Targets are percentages as stated by each country.';
-        menu.panel.appendChild(note);
-    }
-    const years = addTargetFilterChoices(
-        menu.panel, `${mode}-year`, 'Target year (latest)',
-        TARGET_YEAR_GROUP_ORDER.map((year) => ({ value: year, label: year })),
-        getYear(), (year) => {
-            setYear(year);
-            commit();
-        }
-    );
+    const years = isClimate
+        ? addTargetFilterChoices(
+            menu.panel, `${mode}-year`, 'Target year',
+            CLIMATE_YEAR_GROUPS.map((year) => ({ value: year, label: climateYearInterval(year) })),
+            currentClimateTargetYearGroup, (year) => {
+                currentClimateTargetYearGroup = year;
+                commit();
+            }
+        )
+        : addTargetFilterChoices(
+            menu.panel, `${mode}-year`, 'Target year',
+            TARGET_YEAR_GROUP_ORDER.map((year) => ({ value: year, label: renewableYearInterval(year) })),
+            currentTargetYearGroup, (year) => {
+                currentTargetYearGroup = year;
+                commit();
+            }
+        );
     years.fieldset.classList.add('target-filter-years');
 
     const typeNotes: Record<RenewableTargetType, string> = {
@@ -854,16 +885,8 @@ function registerTargetFilterMenu(
             commit();
         }
     ) : null;
+    if (types) types.fieldset.classList.add('target-filter-types');
 
-    menu.resetBtn.addEventListener('click', () => {
-        setYear(DEFAULT_TARGET_YEAR_GROUP);
-        years.select(DEFAULT_TARGET_YEAR_GROUP);
-        if (types) {
-            currentTargetType = defaultTargetType;
-            types.select(defaultTargetType);
-        }
-        commit();
-    });
     return menu;
 }
 
@@ -1655,7 +1678,8 @@ Promise.all([
                         yearTarget: parsedYearTarget,
                         targetValue: normalizedReductionValue,
                         countryName: countryCode3toName[countryCode3] || countryCode3,
-                        targetUnit: targetUnit
+                        targetUnit: targetUnit,
+                        conditionality: row.Conditionality,
                     });
                 }
             }
@@ -1822,7 +1846,7 @@ Promise.all([
             
             if (countryCode && allClimateTargets[countryCode] && currentColorScale) {
                 const targets = allClimateTargets[countryCode];
-                const selectedTarget = selectTargetForYearGroup(targets, currentClimateTargetYearGroup, {
+                const selectedTarget = selectDisplayedClimateTarget(targets, currentClimateTargetYearGroup, {
                     yearField: 'yearTarget',
                     decisionField: 'yearDecision',
                 });
@@ -1870,7 +1894,7 @@ Promise.all([
                 const decisionLabel = (targetInfo as any).decisionYear ?? (targetInfo as any).decisionDate ?? '—';
                 return `<strong>${countryName}</strong><br/>Target Type: ${displayName}<br/>Target: ${targetInfo.targetValue}% by ${targetInfo.targetYear}<br/>Decision: ${decisionLabel}`;
             } else if (countryTargets.length > 0) {
-                return `<strong>${countryName}</strong><br/>No ${displayName} target data for ${currentTargetYearGroup}`;
+                return `<strong>${countryName}</strong><br/>No ${displayName} in ${renewableYearInterval(currentTargetYearGroup)}`;
             } else {
                 return `<strong>${countryName}</strong><br/>No ${displayName} target data`;
             }
@@ -1878,7 +1902,7 @@ Promise.all([
             const allClimateTargets = allData.climateTargets.allData || {};
             if (allClimateTargets[countryCode]) {
                 const targets = allClimateTargets[countryCode];
-                const selectedTarget = selectTargetForYearGroup(targets, currentClimateTargetYearGroup, {
+                const selectedTarget = selectDisplayedClimateTarget(targets, currentClimateTargetYearGroup, {
                     yearField: 'yearTarget',
                     decisionField: 'yearDecision',
                 });
@@ -1887,7 +1911,7 @@ Promise.all([
                     return `<strong>${countryName}</strong><br/>Climate target: ${fmt1(selectedTarget.targetValue)}% by ${selectedTarget.yearTarget}<br/>Decision Year: ${selectedTarget.yearDecision}`;
                 }
 
-                return `<strong>${countryName}</strong><br/>No climate target data for ${currentClimateTargetYearGroup}`;
+                return `<strong>${countryName}</strong><br/>No target in ${climateYearInterval(currentClimateTargetYearGroup)}`;
             } else {
                 return `<strong>${countryName}</strong><br/>No climate target data`;
             }
@@ -2000,11 +2024,18 @@ Promise.all([
                 .scale(europeScale));
     }
 
-    const filterMenus: Partial<Record<MapType, { setVisible(visible: boolean): void }>> = {};
+    const filterMenus: Partial<Record<MapType, { setVisible(visible: boolean): void; open?(): void }>> = {};
+    let autoOpenedFilter: MapType | null = null;
     function syncFilterVisibility() {
         for (const [mode, menu] of Object.entries(filterMenus)) {
             menu.setVisible(mode === currentMapType);
         }
+        const opensOnArrival = currentMapType === 'targets' || currentMapType === 'climateTargets';
+        if (opensOnArrival && autoOpenedFilter !== currentMapType) {
+            autoOpenedFilter = currentMapType;
+            filterMenus[currentMapType]?.open?.();
+        }
+        if (!opensOnArrival) autoOpenedFilter = null;
     }
 
     // Function to update map visualization
@@ -4271,13 +4302,14 @@ const fmt1 = (v: any) => {
     // Initial map update to load the correct data based on currentMapType
     updateMap();
 
-    function formatYearGroupLabel(group: TargetYearGroup): string {
-        return `Target year ${group} (latest)`;
+    function formatYearGroupLabel(group: string, climate = false): string {
+        const interval = climate ? climateYearInterval(group as ClimateYearGroup) : renewableYearInterval(group as TargetYearGroup);
+        return `Target years ${interval}`;
     }
 
     function getMapExportCaption() {
         const yearLabel = formatYearGroupLabel(currentTargetYearGroup);
-        const climateYearLabel = formatYearGroupLabel(currentClimateTargetYearGroup);
+        const climateYearLabel = formatYearGroupLabel(currentClimateTargetYearGroup, true);
 
         if (currentMapType === 'regulations') {
             return {
@@ -4319,7 +4351,7 @@ const fmt1 = (v: any) => {
 
     function getDashboardExportCaption(countryName: string) {
         const yearLabel = formatYearGroupLabel(currentTargetYearGroup);
-        const climateYearLabel = formatYearGroupLabel(currentClimateTargetYearGroup);
+        const climateYearLabel = formatYearGroupLabel(currentClimateTargetYearGroup, true);
         const leftPanel = document.getElementById('dashboard-pie');
         const rightPanel = document.getElementById('dashboard-timeseries');
         const leftHasChart = !!(

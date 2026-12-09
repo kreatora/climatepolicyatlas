@@ -204,7 +204,38 @@ const ensureStyles = () => {
             border: 1px solid var(--color-border, rgb(176, 192, 176)); border-radius: 16px;
             box-shadow: 0 18px 40px rgba(42, 58, 42, 0.18);
         }
-        .cpa-filter-menu.is-open .cpa-download-sidebar { opacity: 1; visibility: visible; transform: translateX(0); pointer-events: auto; }
+        .cpa-filter-tone-targets .cpa-filter-panel,
+        .cpa-filter-tone-climate .cpa-filter-panel {
+            width: min(480px, calc(100vw - 96px));
+            padding: 4px 6px 6px;
+            border-radius: 12px;
+        }
+        .cpa-filter-tone-targets .cpa-download-sidebar-header,
+        .cpa-filter-tone-climate .cpa-download-sidebar-header {
+            top: 0; padding: 1px 4px 3px; margin-bottom: 0;
+        }
+        .cpa-filter-tone-targets .cpa-download-sidebar-header > span,
+        .cpa-filter-tone-climate .cpa-download-sidebar-header > span {
+            font-size: 12px;
+        }
+        .cpa-filter-tone-targets .cpa-filter-reset,
+        .cpa-filter-tone-climate .cpa-filter-reset {
+            padding: 1px 8px; font-size: 10.5px;
+        }
+        .cpa-filter-menu.is-open .cpa-download-sidebar { opacity: 0.32; visibility: visible; transform: translateX(0); pointer-events: auto; }
+        .cpa-filter-menu.is-open:hover .cpa-download-sidebar,
+        .cpa-filter-menu.is-open:focus-within .cpa-download-sidebar { opacity: 1; }
+        .cpa-filter-menu.is-pinned {
+            top: 12px; right: auto; bottom: auto; left: 50%; transform: translateX(-50%);
+        }
+        .cpa-filter-menu.is-pinned .cpa-download-trigger { display: none; }
+        .cpa-filter-menu.is-pinned .cpa-filter-panel {
+            position: relative; right: auto; bottom: auto; transform: none;
+            opacity: 0.42; visibility: visible; pointer-events: auto;
+        }
+        .cpa-filter-menu.is-pinned:hover .cpa-filter-panel,
+        .cpa-filter-menu.is-pinned:focus-within .cpa-filter-panel { opacity: 1; }
+        #world-map-container.has-data-attribution .cpa-filter-menu.is-pinned { top: 12px; bottom: auto; }
         .cpa-filter-panel .cpa-download-sidebar-header {
             position: sticky; top: -10px; z-index: 2; background: #fff;
             display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -311,19 +342,22 @@ const ensureStyles = () => {
         .cpa-filter-panel .cpa-filter-download:hover { background: var(--color-primary-light, rgb(100, 140, 88)); }
         .cpa-filter-panel .cpa-filter-download:disabled { opacity: 0.6; cursor: default; }
         @media (max-width: 640px) {
-            .cpa-filter-menu .cpa-filter-panel { right: -54px; width: min(calc(100vw - 64px), 300px); }
-            .cpa-filter-menu.is-open .cpa-filter-panel { transform: translateY(0); }
+            .cpa-filter-menu:not(.is-pinned) .cpa-filter-panel { right: -54px; width: min(calc(100vw - 64px), 300px); }
+            .cpa-filter-menu.is-open:not(.is-pinned) .cpa-filter-panel { transform: translateY(0); }
+            .cpa-filter-menu.is-pinned .cpa-filter-panel { width: min(calc(100vw - 24px), 520px); }
         }
     `;
     document.head.appendChild(style);
 };
 
-export function registerMapFilterMenu(container: HTMLElement, title: string) {
+export function registerMapFilterMenu(
+    container: HTMLElement, title: string, tone: 'policies' | 'targets' | 'climate' = 'policies', pinned = false,
+) {
     ensureStyles();
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
 
     const root = document.createElement('div');
-    root.className = 'cpa-filter-menu';
+    root.className = `cpa-filter-menu cpa-filter-tone-${tone}${pinned ? ' is-pinned is-open' : ''}`;
 
     const trigger = document.createElement('button');
     trigger.type = 'button';
@@ -339,33 +373,41 @@ export function registerMapFilterMenu(container: HTMLElement, title: string) {
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', title);
 
-    const header = document.createElement('div');
-    header.className = 'cpa-download-sidebar-header';
-    const heading = document.createElement('span');
-    heading.textContent = title;
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'cpa-filter-reset';
     resetBtn.textContent = 'Reset';
-    header.append(heading, resetBtn);
-    panel.appendChild(header);
+    if (!pinned) {
+        const header = document.createElement('div');
+        header.className = 'cpa-download-sidebar-header';
+        const heading = document.createElement('span');
+        heading.textContent = title;
+        header.append(heading, resetBtn);
+        panel.appendChild(header);
+    }
 
     const setOpen = (open: boolean) => {
         root.classList.toggle('is-open', open);
         trigger.setAttribute('aria-expanded', String(open));
     };
-    trigger.addEventListener('click', () => {
-        setOpen(!root.classList.contains('is-open'));
-    });
-    document.addEventListener('click', (event) => {
-        if (!root.contains(event.target as Node)) setOpen(false);
-    });
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && root.classList.contains('is-open')) {
-            setOpen(false);
-            trigger.focus();
-        }
-    });
+    if (!pinned) {
+        trigger.addEventListener('click', () => {
+            setOpen(!root.classList.contains('is-open'));
+        });
+        document.addEventListener('click', (event) => {
+            const target = event.target;
+            // Switching map mode is what opens this panel. That click is outside the
+            // menu, so it must not immediately dismiss the panel it just opened.
+            if (target instanceof Element && target.closest('#mapTypeToggle')) return;
+            if (!root.contains(target as Node)) setOpen(false);
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && root.classList.contains('is-open')) {
+                setOpen(false);
+                trigger.focus();
+            }
+        });
+    }
 
     root.append(trigger, panel);
     container.appendChild(root);
@@ -378,6 +420,16 @@ export function registerMapFilterMenu(container: HTMLElement, title: string) {
         setVisible(visible: boolean) {
             root.hidden = !visible;
             if (!visible) setOpen(false);
+        },
+        open() {
+            const show = () => {
+                if (root.hidden) return;
+                setOpen(true);
+                panel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            };
+            show();
+            // Re-apply after the click that switched maps finishes bubbling.
+            setTimeout(show, 0);
         },
     };
 }
@@ -393,7 +445,7 @@ export function registerPolicyFilterMenu(opts: {
     const state = cloneState(defaults);
     const syncers: (() => void)[] = [];
     const syncAll = () => syncers.forEach((f) => f());
-    const menu = registerMapFilterMenu(container, 'Filter policies');
+    const menu = registerMapFilterMenu(container, 'Filter policies', 'policies');
     const { panel, resetBtn } = menu;
 
     const techLabels = firstSeen(rows, 'Technology_type', (v) => v, '');

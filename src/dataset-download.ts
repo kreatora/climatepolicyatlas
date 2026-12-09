@@ -8,8 +8,8 @@ import { downloadBlob } from './graph-export';
 const XLSX = (XLSX_ as any).default || XLSX_;
 
 /** Combined export filename (snapshot label, not per-dataset Zenodo version). */
-export const FULL_DATASET_XLSX_FILENAME = 'Climate_Policy_Atlas_July_2026.xlsx';
-export const FULL_DATASET_CSV_ZIP_FILENAME = 'Climate_Policy_Atlas_July_2026_csv.zip';
+export const FULL_DATASET_XLSX_FILENAME = 'Climate_Policy_Atlas_December_2026.xlsx';
+export const FULL_DATASET_CSV_ZIP_FILENAME = 'Climate_Policy_Atlas_December_2026_csv.zip';
 
 export type DatasetSheet = { name: string; rows: Record<string, unknown>[]; headers: string[] };
 
