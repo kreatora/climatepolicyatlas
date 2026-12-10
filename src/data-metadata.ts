@@ -53,7 +53,7 @@ const zenodoUrl = (id: string): string => `https://zenodo.org/records/${id}`;
 
 const DATASETS: Record<DatasetKey, DatasetMetadata> = {
     reSupport: {
-        dataSource: 'Climate Policy Atlas — Renewable electricity support instruments (2000–2025)',
+        dataSource: 'Climate Policy Atlas, Renewable electricity support instruments (2000–2025)',
         suggestedCitation:
             `Weko, S., Chaianong, A., Günkördü, D., Lebedeva, D., Malhotra, P., Milioritsas, I., and Lilliestam, J. (2026): Data on policy support for renewable electricity (Version 2.0, December 2026). Friedrich-Alexander-Universität Erlangen-Nürnberg. DOI: 10.5281/zenodo.${ZENODO_RECORD_IDS.reSupport}`,
         license: 'CC BY 4.0',
@@ -72,7 +72,7 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
         ],
     },
     evSupport: {
-        dataSource: 'Climate Policy Atlas — Electric vehicle support instruments',
+        dataSource: 'Climate Policy Atlas, Electric vehicle support instruments',
         suggestedCitation:
             `Weko, S., Bold, F., Chaianong, A., Günkördü, D., Lebedeva, D., Malhotra, P., Milioritsas, I., Weiß, J., and Lilliestam, J. (2026): Data on policy support for electric vehicles (Version 1, January 2026). Friedrich-Alexander-Universität Erlangen-Nürnberg. DOI: 10.5281/zenodo.${ZENODO_RECORD_IDS.evSupport}`,
         license: 'CC BY 4.0',
@@ -87,7 +87,7 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
         ],
     },
     reTargets: {
-        dataSource: 'Climate Policy Atlas — Renewable energy targets (2020–2050)',
+        dataSource: 'Climate Policy Atlas, Renewable energy targets (2020–2050)',
         suggestedCitation:
             `Chaianong, A., Günkördü, D., Malhotra, P., Milioritsas, I., Weko, S., and Lilliestam, J. (2026): Data on renewable electricity targets (Version 3, July 2026). Sustainability Transition Policy Group, Friedrich-Alexander-Universität Erlangen-Nürnberg. DOI: 10.5281/zenodo.${ZENODO_RECORD_IDS.reTargets}.`,
         license: 'CC BY 4.0',
@@ -102,7 +102,7 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
         ],
     },
     climateTargets: {
-        dataSource: 'Climate Policy Atlas — Climate targets',
+        dataSource: 'Climate Policy Atlas, Climate targets',
         suggestedCitation:
             `Chaianong, A., Malhotra P., Milioritsas, I., Weko, S., and Lilliestam, J. (2026): Data on climate targets (Version 3, June 2026). Sustainability Transition Policy Group, Friedrich-Alexander-Universität Erlangen-Nürnberg. DOI: 10.5281/zenodo.${ZENODO_RECORD_IDS.climateTargets}.`,
         license: 'CC BY 4.0',
@@ -118,7 +118,7 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
     },
     buildCodes: {
         dataSource:
-            'Climate Policy Atlas — Landscape and environmental regulations for energy production and infrastructure',
+            'Climate Policy Atlas, Landscape and environmental regulations for energy production and infrastructure',
         suggestedCitation: REGULATIONS_CITATION,
         license: 'CC BY 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
@@ -129,7 +129,7 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
             'filtered by active status for the map metric (regulation balance: constraining minus promoting).',
         notes: [
             'Map colours show regulation balance (constraining minus promoting) among active rules.',
-            'Demo visualisations — values are taken verbatim from the dataset.',
+            'Demo visualisations: values are taken verbatim from the dataset.',
             'Inactive and overwritten rules are excluded from the map metric.',
         ],
         relatedLinks: [
@@ -154,14 +154,14 @@ const DATASETS: Record<DatasetKey, DatasetMetadata> = {
         notes: [
             'Policy Only: setback rules on landuse=residential (regulatory view).',
             'Full Screening: building footprints, settlement areas, water, forest, nature, slope, plus rules.',
-            'Neither model matches Tröndle et al. (2.5 m settlements, CORINE land cover) — compare as benchmark only.',
+            'Neither model matches Tröndle et al. (2.5 m settlements, CORINE land cover), so compare as benchmark only.',
             'Re-bake rasters after pipeline updates: python scripts/build_buildable_rasters.py --overwrite',
         ],
         relatedLinks: [
             { label: 'Zenodo dataset (regulations)', url: zenodoUrl(ZENODO_RECORD_IDS.regulations) },
             { label: 'Data page', url: 'data.html' },
             {
-                label: 'Tröndle et al. — technical potential maps (comparison)',
+                label: 'Tröndle et al.: technical potential maps (comparison)',
                 url: 'https://timtroendle.github.io/possibility-for-electricity-autarky-map/',
             },
             {
