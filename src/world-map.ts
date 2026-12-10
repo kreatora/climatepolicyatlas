@@ -25,7 +25,7 @@ function removeSvgLogoWatermarks(root: ParentNode) {
 
 /** Fixed x-axis range for policy support dashboard timeline charts. */
 const POLICY_DASHBOARD_YEAR_MIN = 2000;
-const POLICY_DASHBOARD_YEAR_MAX = 2026;
+const POLICY_DASHBOARD_YEAR_MAX = 2025;
 
 function policyDashboardDisplayYears(): number[] {
     const years: number[] = [];
