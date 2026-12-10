@@ -39,7 +39,7 @@ export const ATLAS_SITE_LABEL = 'ClimatePolicyAtlas.org';
  * Single source of truth for the map attribution, the "Learn more" modal and the JSON-LD export.
  */
 export const ZENODO_RECORD_IDS = {
-    reSupport: '21208041',
+    reSupport: '24831100',
     evSupport: '18328109',
     reTargets: '21106558',
     climateTargets: '21107298',
@@ -53,15 +53,15 @@ const zenodoUrl = (id: string): string => `https://zenodo.org/records/${id}`;
 
 const DATASETS: Record<DatasetKey, DatasetMetadata> = {
     reSupport: {
-        dataSource: 'Climate Policy Atlas — Renewable electricity support instruments (2000–2024)',
+        dataSource: 'Climate Policy Atlas — Renewable electricity support instruments (2000–2025)',
         suggestedCitation:
-            `Weko, S., Bold, F., Chaianong, A., Günkördü, D., Lebedeva, D., Malhotra, P., Milioritsas, I., Weiß, J., and Lilliestam, J. (2026): Data on policy support for renewable electricity (Version 1.1, July 2026). Friedrich-Alexander-Universität Erlangen-Nürnberg. DOI: 10.5281/zenodo.${ZENODO_RECORD_IDS.reSupport}`,
+            `Weko, S., Chaianong, A., Günkördü, D., Lebedeva, D., Malhotra, P., Milioritsas, I., and Lilliestam, J. (2026): Data on policy support for renewable electricity (Version 2.0, December 2026). Friedrich-Alexander-Universität Erlangen-Nürnberg. DOI: 10.5281/zenodo.${ZENODO_RECORD_IDS.reSupport}`,
         license: 'CC BY 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         pageSlug: 'world-map',
         about:
             'Country-level counts and details of renewable electricity support instruments ' +
-            'collected for EU member states and the UK, covering the period 2000–2024.',
+            'collected for EU member states, the UK and Turkey, covering the period 2000–2025.',
         notes: [
             'If you reuse emissions-trading or carbon-tax components, cite the World Bank Carbon Pricing Dashboard separately.',
             'Data are free to reuse with appropriate attribution (see Zenodo record for full terms).',
